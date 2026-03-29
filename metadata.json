@@ -1,0 +1,8 @@
+{
+  "name": "KrishiBazar",
+  "description": "A direct farm-to-buyer marketplace for Bangladeshi farmers and wholesale buyers, eliminating syndicates through verified commerce.",
+  "requestFramePermissions": [
+    "camera",
+    "geolocation"
+  ]
+}

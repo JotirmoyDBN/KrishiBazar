@@ -1,0 +1,21 @@
+[package]
+name = "jotirmoydbn221/krishibazar"
+version = "0.1.0"
+description = "KrishiBazar - Direct Farm-to-Buyer Marketplace"
+license = "Apache-2.0"
+
+[[module]]
+name = "server"
+source = "wasmer/js"
+
+[[command]]
+name = "run"
+module = "server"
+runner = "https://webc.org/runner/wasi"
+
+[fs]
+"/app" = "."
+
+[env]
+NODE_ENV = "production"
+PORT = "3000"

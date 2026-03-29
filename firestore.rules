@@ -1,0 +1,225 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId
+    // Fields:
+    //   - full_name: string (required)
+    //   - phone_number: string (required)
+    //   - nID_number: string (optional)
+    //   - role: string (required, 'farmer' or 'buyer')
+    //   - district: string (optional)
+    //   - upazila: string (optional)
+    //   - verified_status: string (required, 'pending', 'verified', 'rejected')
+    //   - rating_avg: number (optional)
+    //   - created_at: timestamp (required)
+    //
+    // Collection: products
+    // Document ID: productId
+    // Fields:
+    //   - farmer_id: string (required, UID)
+    //   - product_name: string (required)
+    //   - category: string (required)
+    //   - quantity: number (required)
+    //   - unit: string (required)
+    //   - price_per_unit: number (required)
+    //   - district: string (required)
+    //   - upazila: string (required)
+    //   - harvest_date: timestamp (required)
+    //   - status: string (required, 'active' or 'sold')
+    //   - image_urls: list (optional)
+    //   - created_at: timestamp (required)
+    //
+    // Collection: orders
+    // Document ID: orderId
+    // Fields:
+    //   - buyer_id: string (required, UID)
+    //   - farmer_id: string (required, UID)
+    //   - product_id: string (required, UID)
+    //   - quantity_ordered: number (required)
+    //   - agreed_price: number (required)
+    //   - status: string (required, 'pending', 'accepted', 'rejected', 'completed')
+    //   - pickup_date: timestamp (optional)
+    //   - created_at: timestamp (required)
+    //
+    // Collection: messages
+    // Document ID: messageId
+    // Fields:
+    //   - sender_id: string (required, UID)
+    //   - receiver_id: string (required, UID)
+    //   - order_id: string (required, UID)
+    //   - content: string (required)
+    //   - is_read: bool (required)
+    //   - sent_at: timestamp (required)
+    //
+    // Collection: ratings
+    // Document ID: ratingId
+    // Fields:
+    //   - user_id: string (required, UID)
+    //   - rater_id: string (required, UID)
+    //   - order_id: string (required, UID)
+    //   - score: int (required, 1-5)
+    //   - review_text: string (optional)
+    //   - created_at: timestamp (required)
+    //
+    // Collection: nid_verifications
+    // Document ID: verificationId
+    // Fields:
+    //   - user_id: string (required, UID)
+    //   - nid_front_url: string (required)
+    //   - nid_back_url: string (required)
+    //   - status: string (required, 'pending', 'verified', 'rejected')
+    //   - admin_note: string (optional)
+    //   - reviewed_at: timestamp (optional)
+    //   - created_at: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "jotirmoydbn221@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidString(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidPositiveNumber(field) {
+      return request.resource.data[field] is number && request.resource.data[field] > 0;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasRequiredFields(['full_name', 'phone_number', 'role', 'verified_status', 'created_at']) &&
+             data.full_name is string && data.full_name.size() > 0 && data.full_name.size() < 100 &&
+             data.phone_number is string && data.phone_number.size() >= 10 && data.phone_number.size() <= 15 &&
+             data.role in ['farmer', 'buyer', 'admin'] &&
+             data.verified_status in ['pending', 'verified', 'rejected'] &&
+             data.created_at is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return hasRequiredFields(['farmer_id', 'product_name', 'category', 'quantity', 'unit', 'price_per_unit', 'district', 'upazila', 'harvest_date', 'status', 'created_at']) &&
+             data.farmer_id is string &&
+             data.product_name is string && data.product_name.size() > 0 && data.product_name.size() < 200 &&
+             data.category is string &&
+             data.quantity is number && data.quantity > 0 &&
+             data.unit is string &&
+             data.price_per_unit is number && data.price_per_unit > 0 &&
+             data.district is string &&
+             data.upazila is string &&
+             data.harvest_date is timestamp &&
+             data.status in ['active', 'sold'] &&
+             data.created_at is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return hasRequiredFields(['buyer_id', 'farmer_id', 'product_id', 'quantity_ordered', 'agreed_price', 'status', 'created_at']) &&
+             data.buyer_id is string &&
+             data.farmer_id is string &&
+             data.product_id is string &&
+             data.quantity_ordered is number && data.quantity_ordered > 0 &&
+             data.agreed_price is number && data.agreed_price >= 0 &&
+             data.status in ['pending', 'accepted', 'rejected', 'completed'] &&
+             data.created_at is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return hasRequiredFields(['sender_id', 'receiver_id', 'order_id', 'content', 'is_read', 'sent_at']) &&
+             data.sender_id is string &&
+             data.receiver_id is string &&
+             data.order_id is string &&
+             data.content is string && data.content.size() > 0 && data.content.size() < 1000 &&
+             data.is_read is bool &&
+             data.sent_at is timestamp;
+    }
+
+    function isValidRating(data) {
+      return hasRequiredFields(['user_id', 'rater_id', 'order_id', 'score', 'created_at']) &&
+             data.user_id is string &&
+             data.rater_id is string &&
+             data.order_id is string &&
+             data.score is int && data.score >= 1 && data.score <= 5 &&
+             data.created_at is timestamp;
+    }
+
+    function isValidNIDVerification(data) {
+      return hasRequiredFields(['user_id', 'nid_front_url', 'nid_back_url', 'status', 'created_at']) &&
+             data.user_id is string &&
+             data.nid_front_url is string &&
+             data.nid_back_url is string &&
+             data.status in ['pending', 'verified', 'rejected'] &&
+             data.created_at is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role != 'admin';
+      allow update: if (isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role == resource.data.role) || isAdmin();
+    }
+
+    match /products/{productId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidProduct(request.resource.data) && request.resource.data.farmer_id == request.auth.uid;
+      allow update: if (isAuthenticated() && isValidProduct(request.resource.data) && resource.data.farmer_id == request.auth.uid) || isAdmin();
+      allow delete: if (isAuthenticated() && resource.data.farmer_id == request.auth.uid) || isAdmin();
+    }
+
+    match /orders/{orderId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.buyer_id || request.auth.uid == resource.data.farmer_id || isAdmin());
+      allow create: if isAuthenticated() && isValidOrder(request.resource.data) && request.resource.data.buyer_id == request.auth.uid;
+      allow update: if isAuthenticated() && isValidOrder(request.resource.data) && (request.auth.uid == resource.data.buyer_id || request.auth.uid == resource.data.farmer_id || isAdmin());
+    }
+
+    match /messages/{messageId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.sender_id || request.auth.uid == resource.data.receiver_id || isAdmin());
+      allow create: if isAuthenticated() && isValidMessage(request.resource.data) && request.resource.data.sender_id == request.auth.uid;
+    }
+
+    match /ratings/{ratingId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidRating(request.resource.data) && request.resource.data.rater_id == request.auth.uid;
+    }
+
+    match /nid_verifications/{verificationId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.user_id || isAdmin());
+      allow create: if isAuthenticated() && isValidNIDVerification(request.resource.data) && request.resource.data.user_id == request.auth.uid;
+      allow update: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Represents a farmer or wholesale buyer in the system.",
+      "type": "object",
+      "properties": {
+        "full_name": { "type": "string", "description": "Full name of the user." },
+        "phone_number": { "type": "string", "description": "Verified phone number." },
+        "nID_number": { "type": "string", "description": "National ID number." },
+        "role": { "type": "string", "enum": ["farmer", "buyer"], "description": "Role of the user." },
+        "district": { "type": "string", "description": "District of the user." },
+        "upazila": { "type": "string", "description": "Upazila of the user." },
+        "verified_status": { "type": "string", "enum": ["pending", "verified", "rejected"], "description": "Verification status." },
+        "rating_avg": { "type": "number", "description": "Average rating of the user." },
+        "created_at": { "type": "string", "format": "date-time", "description": "Timestamp when the user was created." }
+      },
+      "required": ["full_name", "phone_number", "role", "verified_status"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Represents an agricultural product listed by a farmer.",
+      "type": "object",
+      "properties": {
+        "farmer_id": { "type": "string", "description": "UID of the farmer who listed the product." },
+        "product_name": { "type": "string", "description": "Name of the product." },
+        "category": { "type": "string", "description": "Category (vegetable, fruit, etc.)." },
+        "quantity": { "type": "number", "description": "Quantity available." },
+        "unit": { "type": "string", "description": "Unit of quantity (kg, quintal, etc.)." },
+        "price_per_unit": { "type": "number", "description": "Asking price per unit." },
+        "district": { "type": "string", "description": "District where the farm is located." },
+        "upazila": { "type": "string", "description": "Upazila where the farm is located." },
+        "harvest_date": { "type": "string", "format": "date-time", "description": "Expected harvest or availability date." },
+        "status": { "type": "string", "enum": ["active", "sold"], "description": "Status of the listing." },
+        "image_urls": { "type": "array", "items": { "type": "string" }, "description": "URLs of product images." },
+        "created_at": { "type": "string", "format": "date-time", "description": "Timestamp when the product was listed." }
+      },
+      "required": ["farmer_id", "product_name", "category", "quantity", "unit", "price_per_unit", "status"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Represents a purchase order placed by a buyer.",
+      "type": "object",
+      "properties": {
+        "buyer_id": { "type": "string", "description": "UID of the buyer." },
+        "farmer_id": { "type": "string", "description": "UID of the farmer." },
+        "product_id": { "type": "string", "description": "UID of the product." },
+        "quantity_ordered": { "type": "number", "description": "Quantity ordered." },
+        "agreed_price": { "type": "number", "description": "Agreed price for the order." },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "completed"], "description": "Status of the order." },
+        "pickup_date": { "type": "string", "format": "date-time", "description": "Agreed pickup/delivery date." },
+        "created_at": { "type": "string", "format": "date-time", "description": "Timestamp when the order was placed." }
+      },
+      "required": ["buyer_id", "farmer_id", "product_id", "quantity_ordered", "status"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Represents a message in a chat thread between a buyer and a farmer.",
+      "type": "object",
+      "properties": {
+        "sender_id": { "type": "string", "description": "UID of the sender." },
+        "receiver_id": { "type": "string", "description": "UID of the receiver." },
+        "order_id": { "type": "string", "description": "UID of the associated order." },
+        "content": { "type": "string", "description": "Content of the message." },
+        "is_read": { "type": "boolean", "description": "Whether the message has been read." },
+        "sent_at": { "type": "string", "format": "date-time", "description": "Timestamp when the message was sent." }
+      },
+      "required": ["sender_id", "receiver_id", "order_id", "content", "sent_at"]
+    },
+    "Rating": {
+      "title": "Rating",
+      "description": "Represents a rating given by a user to another user after a transaction.",
+      "type": "object",
+      "properties": {
+        "user_id": { "type": "string", "description": "UID of the user being rated." },
+        "rater_id": { "type": "string", "description": "UID of the user giving the rating." },
+        "order_id": { "type": "string", "description": "UID of the associated order." },
+        "score": { "type": "integer", "description": "Rating score (1-5)." },
+        "review_text": { "type": "string", "description": "Optional review text." },
+        "created_at": { "type": "string", "format": "date-time", "description": "Timestamp when the rating was given." }
+      },
+      "required": ["user_id", "rater_id", "order_id", "score"]
+    },
+    "NIDVerification": {
+      "title": "NID Verification",
+      "description": "Represents an NID verification submission.",
+      "type": "object",
+      "properties": {
+        "user_id": { "type": "string", "description": "UID of the user." },
+        "nid_front_url": { "type": "string", "description": "URL of the NID front image." },
+        "nid_back_url": { "type": "string", "description": "URL of the NID back image." },
+        "status": { "type": "string", "enum": ["pending", "verified", "rejected"], "description": "Status of the verification." },
+        "admin_note": { "type": "string", "description": "Optional note from the admin." },
+        "reviewed_at": { "type": "string", "format": "date-time", "description": "Timestamp when the submission was reviewed." },
+        "created_at": { "type": "string", "format": "date-time", "description": "Timestamp when the submission was created." }
+      },
+      "required": ["user_id", "nid_front_url", "nid_back_url", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile data."
+    },
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Product listings."
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Purchase orders."
+    },
+    "/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Chat messages."
+    },
+    "/ratings/{ratingId}": {
+      "schema": "Rating",
+      "description": "User ratings."
+    },
+    "/nid_verifications/{verificationId}": {
+      "schema": "NIDVerification",
+      "description": "NID verification submissions."
+    }
+  }
+}
